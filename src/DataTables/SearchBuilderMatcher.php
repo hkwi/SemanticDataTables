@@ -52,11 +52,16 @@ final class SearchBuilderMatcher {
 		}
 
 		$columnIndex = $this->columnIndex( $criterion );
-		if ( $columnIndex === null ) {
-			return true;
+		if ( $columnIndex === null || !array_key_exists( $columnIndex, $row ) ) {
+			return false;
 		}
 
-		$text = $this->cellText( $row[$columnIndex] ?? null );
+		$text = $this->cellText( $row[$columnIndex] );
+		if ( $condition === 'empty' || $condition === 'notEmpty' ) {
+			$isEmpty = trim( str_replace( "\u{00A0}", ' ', $text ) ) === '';
+			return $condition === 'empty' ? $isEmpty : !$isEmpty;
+		}
+
 		$type = (string)( $criterion['type'] ?? '' );
 		$values = $this->values( $criterion );
 
@@ -74,13 +79,8 @@ final class SearchBuilderMatcher {
 	private function matchesString( string $condition, string $text, array $values ): bool {
 		$needle = $this->caseFold( (string)( $values[0] ?? '' ) );
 		$haystack = $this->caseFold( $text );
-		$isEmpty = trim( $text ) === '';
 
 		switch ( $condition ) {
-			case 'empty':
-				return $isEmpty;
-			case 'notEmpty':
-				return !$isEmpty;
 			case 'equals':
 				return $haystack === $needle;
 			case 'not':
@@ -99,7 +99,7 @@ final class SearchBuilderMatcher {
 			case 'notEndsWith':
 				return $needle !== '' && !str_ends_with( $haystack, $needle );
 			default:
-				return true;
+				return false;
 		}
 	}
 
@@ -107,13 +107,8 @@ final class SearchBuilderMatcher {
 		$number = $this->numberValue( $text );
 		$first = $this->numberValue( (string)( $values[0] ?? '' ) );
 		$second = $this->numberValue( (string)( $values[1] ?? '' ) );
-		$isEmpty = trim( $text ) === '';
 
 		switch ( $condition ) {
-			case 'empty':
-				return $isEmpty;
-			case 'notEmpty':
-				return !$isEmpty;
 			case 'equals':
 				return $number !== null && $first !== null && $number === $first;
 			case 'not':
@@ -145,13 +140,8 @@ final class SearchBuilderMatcher {
 		$date = $this->dateValue( $text );
 		$first = $this->dateValue( (string)( $values[0] ?? '' ) );
 		$second = $this->dateValue( (string)( $values[1] ?? '' ) );
-		$isEmpty = trim( $text ) === '';
 
 		switch ( $condition ) {
-			case 'empty':
-				return $isEmpty;
-			case 'notEmpty':
-				return !$isEmpty;
 			case 'equals':
 				return $date !== null && $first !== null && $date === $first;
 			case 'not':
@@ -250,9 +240,8 @@ final class SearchBuilderMatcher {
 
 	private function cellText( mixed $cell ): string {
 		if ( is_array( $cell ) ) {
-			$text = (string)( $cell['filter'] ?? '' );
-			if ( $text !== '' ) {
-				return $text;
+			if ( array_key_exists( 'filter', $cell ) ) {
+				return (string)$cell['filter'];
 			}
 
 			return html_entity_decode(
@@ -282,11 +271,13 @@ final class SearchBuilderMatcher {
 			return null;
 		}
 
-		return gmdate( 'Y-m-d', $timestamp );
+		return date( 'Y-m-d', $timestamp );
 	}
 
 	private function isDateCriterion( string $type, string $condition ): bool {
 		return str_contains( $type, 'date' )
+			|| str_starts_with( $type, 'moment-' )
+			|| str_starts_with( $type, 'luxon-' )
 			|| in_array( $condition, [ 'after', 'before' ], true );
 	}
 

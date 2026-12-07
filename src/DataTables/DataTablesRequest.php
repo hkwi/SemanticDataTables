@@ -4,6 +4,8 @@ namespace SMWDataTables\DataTables;
 
 final class DataTablesRequest {
 
+	public readonly array $searchBuilder;
+
 	public function __construct(
 		public readonly int $draw,
 		public readonly int $start,
@@ -11,8 +13,9 @@ final class DataTablesRequest {
 		public readonly array $columns,
 		public readonly array $order,
 		public readonly string $searchValue,
-		public readonly array $searchBuilder = []
+		array $searchBuilder = []
 	) {
+		$this->searchBuilder = self::normalizeSearchBuilder( $searchBuilder );
 	}
 
 	public static function fromArray( array $request ): self {
@@ -33,6 +36,36 @@ final class DataTablesRequest {
 
 	public function hasSearchBuilder(): bool {
 		return $this->hasSearchBuilderNode( $this->searchBuilder );
+	}
+
+	private static function normalizeSearchBuilder( array $node ): array {
+		if ( isset( $node['criteria'] ) && is_array( $node['criteria'] ) ) {
+			foreach ( $node['criteria'] as $key => $criterion ) {
+				if ( is_array( $criterion ) ) {
+					$node['criteria'][$key] = self::normalizeSearchBuilder( $criterion );
+				}
+			}
+		} elseif ( isset( $node['condition'] ) && is_string( $node['condition'] ) ) {
+			$node['condition'] = match ( $node['condition'] ) {
+				'=' => 'equals',
+				'!=' => 'not',
+				'<' => 'lt',
+				'<=' => 'lte',
+				'>' => 'gt',
+				'>=' => 'gte',
+				'!between' => 'notBetween',
+				'starts' => 'startsWith',
+				'!starts' => 'notStartsWith',
+				'!contains' => 'notContains',
+				'ends' => 'endsWith',
+				'!ends' => 'notEndsWith',
+				'null' => 'empty',
+				'!null' => 'notEmpty',
+				default => $node['condition'],
+			};
+		}
+
+		return $node;
 	}
 
 	public function sortColumns( array $fallbackNames = [] ): array {

@@ -93,22 +93,29 @@ final class SearchBuilderConditionBuilder {
 				return $this->singleValueCondition( $property, '!~*', $first );
 			case 'gt':
 			case 'after':
-				return $this->singleValueCondition( $property, '>', $first );
+				return $this->singleValueCondition( $property, '>>', $first );
 			case 'gte':
-				return $this->singleValueCondition( $property, '>=', $first );
+				return $this->singleValueCondition( $property, '≥', $first );
 			case 'lt':
 			case 'before':
-				return $this->singleValueCondition( $property, '<', $first );
+				return $this->singleValueCondition( $property, '<<', $first );
 			case 'lte':
-				return $this->singleValueCondition( $property, '<=', $first );
+				return $this->singleValueCondition( $property, '≤', $first );
 			case 'between':
 				if ( !$this->isSafeValue( $first ) || !$this->isSafeValue( $second ) ) {
 					return null;
 				}
+				if (
+					!( is_numeric( $first ) && is_numeric( $second ) )
+					&& !( preg_match( '/^\d{4}-\d{2}-\d{2}$/D', $first )
+						&& preg_match( '/^\d{4}-\d{2}-\d{2}$/D', $second ) )
+				) {
+					return null;
+				}
 
 				return [
-					$this->askCondition( $property, '>=' . $first ),
-					$this->askCondition( $property, '<=' . $second ),
+					$this->askCondition( $property, '≥' . min( $first, $second ) ),
+					$this->askCondition( $property, '≤' . max( $first, $second ) ),
 				];
 			default:
 				return null;
